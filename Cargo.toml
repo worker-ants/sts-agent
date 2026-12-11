@@ -1,0 +1,53 @@
+[workspace]
+members = [".", "crates/cosyvoice3"]
+resolver = "3"
+
+[workspace.dependencies]
+candle-core = "0.11"
+candle-nn = "0.11"
+candle-transformers = "0.11"
+candle-metal-kernels = "0.11"
+tokenizers = { version = "0.22.2", default-features = false, features = ["onig"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ort = { version = "=2.0.0-rc.13", default-features = false, features = ["std", "ndarray", "download-binaries", "tls-native", "copy-dylibs", "api-21"] }
+
+[package]
+name = "sts-agent"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = ["metal"]
+metal = ["candle-core/metal", "candle-nn/metal", "candle-transformers/metal", "cosyvoice3/metal"]
+
+[dependencies]
+cosyvoice3 = { path = "crates/cosyvoice3", features = ["ort"] }
+candle-core.workspace = true
+candle-nn.workspace = true
+candle-transformers.workspace = true
+tokenizers.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ort.workspace = true
+anyhow = "1"
+axum = { version = "0.8", features = ["ws"] }
+tokio = { version = "1", features = ["full"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "stream", "rustls"] }
+futures-util = "0.3"
+dotenvy = "0.15"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+hf-hub = "1"
+rustfft = "6"
+hound = "3"
+
+[profile.release]
+debug = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[dev-dependencies]
+tokio-tungstenite = "0.29"

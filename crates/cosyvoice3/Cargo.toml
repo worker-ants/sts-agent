@@ -1,0 +1,29 @@
+[package]
+name = "cosyvoice3"
+version = "0.1.1"
+edition = "2024"
+license = "Apache-2.0"
+description = "Fun-CosyVoice3-0.5B Candle inference (vendored from talechime-cosyvoice3 0.1.1) with bidirectional streaming"
+publish = false
+
+[features]
+default = []
+metal = ["candle-nn/metal", "candle-core/metal", "dep:candle-metal-kernels", "dep:objc2-metal"]
+ort = ["dep:ort"]
+
+[target.'cfg(target_os = "macos")'.dependencies]
+candle-core = { workspace = true, features = ["accelerate"] }
+candle-metal-kernels = { workspace = true, optional = true }
+objc2-metal = { version = "0.3.1", optional = true }
+
+[dependencies]
+candle-core.workspace = true
+candle-nn.workspace = true
+candle-transformers.workspace = true
+tokenizers.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ort = { workspace = true, optional = true }
+
+[dev-dependencies]
+anyhow = "1"
