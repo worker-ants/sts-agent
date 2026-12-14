@@ -75,6 +75,7 @@ TTS_PROMPT_TEXT="녹음한 문장을 정확히 받아쓴 텍스트"   # 있으�
   다시 말을 이어가면 그 결과는 버립니다. 그래서 끝점 확정 뒤 STT 대기는 보통 0–200 ms입니다.
 - 시작할 때 STT/TTS를 한 번씩 돌려 Metal 커널을 미리 컴파일하고, Claude API에 짧은 요청을 보내 키·모델을 확인하면서 HTTPS 연결을 열어 둡니다.
 - LLM은 기본으로 thinking을 끄고 `effort: low`로 호출합니다(`LLM_THINKING`, `LLM_EFFORT`로 변경).
+  thinking을 끄는 방법은 모델마다 달라서(`disabled` / `between_tools` / 끌 수 없음), 시작할 때 모델이 받아들이는 방법을 찾아 씁니다.
 - 각 턴마다 화면에 `음성 끝 → 첫 소리`, STT, LLM 첫 토큰 시간이 표시됩니다.
 
 ### 측정과 점검

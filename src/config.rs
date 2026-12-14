@@ -29,7 +29,9 @@ pub struct LlmConfig {
     pub max_tokens: u32,
     /// `output_config.effort` (`low`..`max`); empty to omit.
     pub effort: String,
-    /// `disabled` (lowest latency) or `adaptive`.
+    /// `off` (lowest latency: whichever of `disabled` / `between_tools` /
+    /// omitted the model accepts), `disabled`, `between_tools`, `adaptive`
+    /// or `omit`.
     pub thinking: String,
     pub system_prompt: String,
 }
@@ -124,9 +126,9 @@ impl Config {
         let host = env("LISTEN_HOST").unwrap_or_else(|| "127.0.0.1".into());
         let api_key = env("ANTHROPIC_API_KEY").context("ANTHROPIC_API_KEY is not set")?;
         let model = env("ANTHROPIC_LLM_MODEL").context("ANTHROPIC_LLM_MODEL is not set")?;
-        let thinking = env("LLM_THINKING").unwrap_or_else(|| "disabled".into());
-        if !matches!(thinking.as_str(), "disabled" | "adaptive") {
-            bail!("LLM_THINKING must be `disabled` or `adaptive`");
+        let thinking = env("LLM_THINKING").unwrap_or_else(|| "off".into());
+        if !matches!(thinking.as_str(), "off" | "disabled" | "between_tools" | "adaptive" | "omit") {
+            bail!("LLM_THINKING must be `off`, `disabled`, `between_tools`, `adaptive` or `omit`");
         }
         let device = match env("DEVICE").as_deref() {
             Some("cpu") => DeviceKind::Cpu,

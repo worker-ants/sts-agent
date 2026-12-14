@@ -25,10 +25,18 @@ pub struct Message {
     pub text: String,
 }
 
+/// How to ask for "no thinking", fastest first. Models differ: older ones
+/// take `disabled`, some only `between_tools` (no thinking before the reply),
+/// and some cannot turn thinking off at all (omit it and rely on low effort).
+const THINKING_OFF: [Option<&str>; 3] = [Some("disabled"), Some("between_tools"), None];
+
 #[derive(Clone)]
 pub struct Claude {
     http: reqwest::Client,
     cfg: LlmConfig,
+    /// The `thinking.type` sent (`None` = field omitted). For `LLM_THINKING=off`
+    /// it is settled by `warm_up` and shared by every clone.
+    thinking: std::sync::Arc<std::sync::RwLock<Option<String>>>,
 }
 
 impl Claude {
@@ -37,7 +45,17 @@ impl Claude {
             .tcp_nodelay(true)
             .pool_idle_timeout(std::time::Duration::from_secs(300))
             .build()?;
-        Ok(Self { http, cfg })
+        let thinking = match cfg.thinking.as_str() {
+            "off" => THINKING_OFF[0],
+            "omit" => None,
+            t => Some(t),
+        }
+        .map(str::to_owned);
+        Ok(Self {
+            http,
+            cfg,
+            thinking: std::sync::Arc::new(std::sync::RwLock::new(thinking)),
+        })
     }
 
     pub fn model(&self) -> &str {
@@ -70,8 +88,10 @@ impl Claude {
             "stream": stream,
             "system": self.cfg.system_prompt,
             "messages": messages,
-            "thinking": { "type": self.cfg.thinking },
         });
+        if let Some(t) = self.thinking.read().unwrap().as_deref() {
+            body["thinking"] = json!({ "type": t });
+        }
         if !self.cfg.effort.is_empty() {
             body["output_config"] = json!({ "effort": self.cfg.effort });
         }
@@ -124,12 +144,31 @@ impl Claude {
     /// One tiny non-streaming request at startup: checks the key and model
     /// and opens the HTTPS connection so the first real turn skips the
     /// handshake.
+    ///
+    /// With `LLM_THINKING=off` it also finds how this model turns thinking
+    /// off: each form the model rejects with a 400 about `thinking` moves on
+    /// to the next one.
     pub async fn warm_up(&self) -> Result<()> {
         let history = [Message {
             role: Role::User,
             text: "안녕".into(),
         }];
-        self.send(&self.body(&history, false, 8)).await?;
+        let mut forms = THINKING_OFF.iter().skip(1);
+        loop {
+            match self.send(&self.body(&history, false, 8)).await {
+                Ok(_) => break,
+                Err(e) if self.cfg.thinking == "off" && is_thinking_rejection(&e) => {
+                    let Some(next) = forms.next() else { return Err(e) };
+                    tracing::debug!("model rejected thinking {:?}: {e:#}", self.thinking.read().unwrap());
+                    *self.thinking.write().unwrap() = next.map(str::to_owned);
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        tracing::info!(
+            "Claude thinking: {}",
+            self.thinking.read().unwrap().as_deref().unwrap_or("model default (cannot be turned off)")
+        );
         Ok(())
     }
 }
@@ -185,6 +224,11 @@ fn handle_event(
         _ => {}
     }
     Ok(Some(false))
+}
+
+fn is_thinking_rejection(e: &anyhow::Error) -> bool {
+    let msg = format!("{e:#}");
+    msg.contains("400") && msg.to_lowercase().contains("thinking")
 }
 
 fn api_error_message(body: &str) -> String {
